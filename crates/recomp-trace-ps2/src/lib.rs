@@ -13,7 +13,9 @@ pub mod syscall;
 
 pub use elf::{ElfError, ElfSegment, ElfSymbol, Ps2Elf};
 pub use iso::{extract_boot_elf_from_iso, ExtractedPs2BootElf, IsoError};
-pub use jumptable::{corroborate_jump_tables, CorroboratedJumpTable};
+pub use jumptable::{
+    corroborate_jump_tables, discover_static_jump_tables, merge_jump_tables, CorroboratedJumpTable,
+};
 pub use pine::{EmuStatus, OverlayMonitor, PineClient, PineError, DEFAULT_PINE_PORT};
 pub use ps2recomp::{
     export_ps2recomp, ExportOptions, FunctionRecord, Ps2RecompExport, ResolvedStub,

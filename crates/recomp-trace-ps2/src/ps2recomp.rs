@@ -10,7 +10,9 @@ use std::fmt::Write as _;
 use recomp_trace_core::AnalysisReport;
 
 use crate::elf::Ps2Elf;
-use crate::jumptable::{corroborate_jump_tables, CorroboratedJumpTable};
+use crate::jumptable::{
+    corroborate_jump_tables, discover_static_jump_tables, merge_jump_tables, CorroboratedJumpTable,
+};
 use crate::static_scan::scan_ps2_elf;
 use crate::syscall::{decode_load_v1_imm, ee_syscall_name, is_mips_jr_ra, is_mips_syscall};
 
@@ -185,7 +187,9 @@ pub fn export_ps2recomp(
         .map(|(address, handler)| ResolvedStub { handler, address })
         .collect();
 
-    let jump_tables = corroborate_jump_tables(elf, &report.jump_tables);
+    let static_tables = discover_static_jump_tables(elf, &static_scan.indirect_branch_sites);
+    let dynamic_tables = corroborate_jump_tables(elf, &report.jump_tables);
+    let jump_tables = merge_jump_tables(static_tables, dynamic_tables);
     let functions_csv = render_functions_csv(&functions);
     let toml = render_ps2recomp_toml(options, &entry_points, &stubs, &jump_tables, report);
 
@@ -356,7 +360,7 @@ fn render_ps2recomp_toml(
                 jt.branch_pc, jt.statically_recovered
             );
             let _ = writeln!(out, "address = \"0x{table_addr:08X}\"");
-            let _ = writeln!(out, "base_register = 2");
+            let _ = writeln!(out, "base_register = {}", jt.base_register);
             let _ = writeln!(out, "entries = [");
             for (idx, &target) in jt.targets.iter().enumerate() {
                 let _ = writeln!(out, "  {{ index = {idx}, target = \"0x{target:08X}\" }},");
