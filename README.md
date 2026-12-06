@@ -64,6 +64,41 @@ cargo run -p recomp-trace-cli -- export-ps2 \
     --out-dir demo_out
 ```
 
+## Real-World Showcase (Tested on Retail PS2 & GameCube ISOs)
+
+### 1. Live PCSX2 PINE Trace (`Fate/stay night [Realta Nua]`, `SLPM-66513`)
+```text
+$ recomp-trace trace-pcsx2 --watch 0x00100000:0x10000 --watch 0x00340000:0x10000 --samples 6 -o live_pine.rtrc
+Connected to PCSX2 PINE (127.0.0.1:28011)
+  VM Status : Running
+  Game Title: Fate/stay night[Realta Nua]
+  Game ID   : SLPM-66513
+Monitoring 2 EE RAM region(s) for 6 sample(s) every 500ms...
+  [sample 0] OverlayLoad addr=0x00100000 size=0x10000 hash=0x1AE31812
+  [sample 0] OverlayLoad addr=0x00340000 size=0x10000 hash=0x12E753F7
+Saved 2 overlay event(s) to live_pine.rtrc
+```
+
+### 2. Zero-Ghidra Stripped PS2 ISO -> `ran-j/PS2Recomp` (3,611 C++ Files, 0 Errors)
+Running `recomp-trace scan-ps2` on a **completely stripped 4.5 GB retail ISO** (`0` `.symtab` symbols, `0` relocations) automatically extracted `SLPM_665.13`, recovered `3,609` functions (including `.ctors`/`.init_array` C++ global constructors), auto-resolved `45` stripped EE BIOS syscall stubs, discovered `99` `.rodata` jump tables, and fed straight into upstream **`ran-j/PS2Recomp` (`ps2_recomp.exe`)**:
+```text
+========== PS2Recomp report ==========
+Functions discovered: 3608
+Symbols: 0, sections: 23, relocations: 0
+Functions processed: 3608, recompiled: 3574, stubs: 34, skipped: 0, decode failures: 0
+Generated functions: 3608
+Unhandled instructions: 0
+Correctness-critical guest fallbacks: 0, failures: 0
+Warnings: 1264, errors: 0
+```
+
+### 3. Multi-Console Static Pre-Pass Summary
+| Game | Console / Arch | Binary | Functions Recovered | Indirect Branch Sites | Indirect Call Sites |
+| :--- | :--- | :--- | ---: | ---: | ---: |
+| *Nightshade* | PS2 (MIPS R5900) | `SLUS_208.10` | 11,329 | 926 (`JR`) | 2,571 (`JALR`) |
+| *Fate/stay night [Realta Nua]* | PS2 (MIPS R5900, stripped) | `SLPM_665.13` | 3,609 | 2,279 (`JR`) | 3,855 (`JALR`) |
+| *Fire Emblem: Path of Radiance* | GameCube (PowerPC Gekko) | `GFEE01` (`main.dol`) | 4,744 | 161 (`bctr`) | 2,106 (`bctrl`) |
+
 ## Engineering Standards
 
 - `#![forbid(unsafe_code)]` across all Rust crates.
