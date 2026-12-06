@@ -1,0 +1,15 @@
+[package]
+name = "recomp-trace-core"
+description = "Architecture-agnostic trace aggregation, CFG indirect-branch recovery, and overlay tracking"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+recomp-trace-format = { path = "../recomp-trace-format" }
+
+[lints]
+workspace = true

@@ -1,0 +1,22 @@
+[package]
+name = "recomp-trace-cli"
+description = "Command-line interface for RecompTrace trace-guided static recompilation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "recomp-trace"
+path = "src/main.rs"
+
+[dependencies]
+recomp-trace-core = { path = "../recomp-trace-core" }
+recomp-trace-format = { path = "../recomp-trace-format" }
+recomp-trace-gc = { path = "../recomp-trace-gc" }
+recomp-trace-ps2 = { path = "../recomp-trace-ps2" }
+
+[lints]
+workspace = true

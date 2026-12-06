@@ -1,0 +1,16 @@
+[package]
+name = "recomp-trace-ps2"
+description = "PlayStation 2 (MIPS R5900) ELF analyzer, EE syscall recognizer, and PS2Recomp exporter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+recomp-trace-core = { path = "../recomp-trace-core" }
+recomp-trace-format = { path = "../recomp-trace-format" }
+
+[lints]
+workspace = true

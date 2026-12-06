@@ -1,0 +1,16 @@
+[package]
+name = "recomp-trace-gc"
+description = "Nintendo GameCube / Wii (PowerPC Gekko/Broadway) DOL/ISO parser, static CFG scanner, and recompilation exporter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+recomp-trace-core = { path = "../recomp-trace-core" }
+recomp-trace-format = { path = "../recomp-trace-format" }
+
+[lints]
+workspace = true
