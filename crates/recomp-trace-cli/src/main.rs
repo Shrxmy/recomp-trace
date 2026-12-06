@@ -51,6 +51,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "merge" => cmd_merge(&args[1..]),
         "scan-ps2" => cmd_scan_ps2(&args[1..]),
         "scan-gc" => cmd_scan_gc(&args[1..]),
+        "export-gc" => cmd_export_gc(&args[1..]),
         "coverage" => cmd_coverage(&args[1..]),
         "trace-pcsx2" => cmd_trace_pcsx2(&args[1..]),
         "export-ps2" => cmd_export_ps2(&args[1..]),
@@ -81,6 +82,10 @@ COMMANDS:
     scan-gc --input <MAIN.DOL | GAME.ISO> [--out-dir <DIR>]
         Run static PowerPC Gekko pre-pass on a GameCube/Wii .dol or GameCube .iso/.gcm image
         (extracts main.dol automatically) and optionally export starter configs.
+
+    export-gc --dol <MAIN.DOL | GAME.ISO> --trace <TRACE> [--trace <TRACE2> ...] --out-dir <DIR>
+        Fuse a GameCube/Wii .dol or .iso with Dolphin .rtrc/.jsonl traces and export
+        gcn_recomp.toml + recomp_trace_gc_functions.csv with corroborated jump tables.
 
     coverage --elf <GAME.ELF | GAME.ISO> --trace <TRACE> [--trace <TRACE2> ...]
         Compare all static JR/JALR indirect sites in the executable against traced +
@@ -421,6 +426,80 @@ fn cmd_scan_gc(args: &[String]) -> Result<(), String> {
         );
     }
 
+    Ok(())
+}
+
+fn cmd_export_gc(args: &[String]) -> Result<(), String> {
+    let mut dol_path: Option<PathBuf> = None;
+    let mut trace_paths: Vec<PathBuf> = Vec::new();
+    let mut out_dir: Option<PathBuf> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--dol" | "--input" => {
+                let val = args.get(i + 1).ok_or_else(|| "missing value after --dol".to_string())?;
+                dol_path = Some(PathBuf::from(val));
+                i += 2;
+            }
+            "--trace" => {
+                let val = args
+                    .get(i + 1)
+                    .ok_or_else(|| "missing value after --trace".to_string())?;
+                trace_paths.push(PathBuf::from(val));
+                i += 2;
+            }
+            "--out-dir" => {
+                let val = args
+                    .get(i + 1)
+                    .ok_or_else(|| "missing value after --out-dir".to_string())?;
+                out_dir = Some(PathBuf::from(val));
+                i += 2;
+            }
+            other => return Err(format!("unexpected argument '{other}'")),
+        }
+    }
+
+    let dol_path = dol_path.ok_or_else(|| "missing required --dol <MAIN.DOL|GAME.ISO>".to_string())?;
+    let out_dir = out_dir.ok_or_else(|| "missing required --out-dir <DIR>".to_string())?;
+    if trace_paths.is_empty() {
+        return Err("provide at least one --trace <FILE>".to_string());
+    }
+
+    let (label, dol) = load_gc_dol_or_iso(&dol_path)?;
+
+    let mut db = TraceDatabase::new(Architecture::PowerPcGekko);
+    for tp in &trace_paths {
+        let trace = load_trace(tp)?;
+        db.ingest(&trace).map_err(|e| e.to_string())?;
+    }
+
+    let report = db.analyze();
+    fs::create_dir_all(&out_dir)
+        .map_err(|e| format!("failed to create '{}': {e}", out_dir.display()))?;
+
+    let csv_path = out_dir.join("recomp_trace_gc_functions.csv");
+    let toml_path = out_dir.join("gcn_recomp.toml");
+    let options = GcnExportOptions {
+        dol_input_label: label,
+        output_dir: out_dir.join("out_ppc").to_string_lossy().into_owned(),
+        functions_csv_path: csv_path.to_string_lossy().into_owned(),
+    };
+
+    let exported = export_gcn_recomp(&dol, &report, &options);
+    fs::write(&csv_path, &exported.functions_csv)
+        .map_err(|e| format!("failed to write '{}': {e}", csv_path.display()))?;
+    fs::write(&toml_path, &exported.toml)
+        .map_err(|e| format!("failed to write '{}': {e}", toml_path.display()))?;
+
+    println!("Exported GameCube/Wii recomp artifacts to {}:", out_dir.display());
+    println!("  - {} ({} functions)", csv_path.display(), exported.functions.len());
+    println!(
+        "  - {} ({} indirect entries, {} corroborated jump tables)",
+        toml_path.display(),
+        exported.entry_points.len(),
+        exported.jump_tables.len()
+    );
     Ok(())
 }
 

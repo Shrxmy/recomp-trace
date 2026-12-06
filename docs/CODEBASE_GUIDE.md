@@ -18,7 +18,8 @@ staticRecompiler/
 ├── docs/                      # Technical specifications & developer guides
 │   ├── ARCHITECTURE.md        # RTRC v1 binary wire spec & PCSX2/fallback integration guide
 │   ├── CODEBASE_GUIDE.md      # This file — map of folders, crates, and responsibilities
-│   └── PCSX2_HOOK_GUIDE.md    # Drop-in PCSX2 EE interpreter hook instructions
+│   ├── PCSX2_HOOK_GUIDE.md    # Drop-in PCSX2 EE interpreter hook instructions
+│   └── DOLPHIN_HOOK_GUIDE.md  # Drop-in Dolphin PowerPC interpreter hook instructions
 ├── crates/                    # Rust workspace crates (zero third-party dependencies)
 │   ├── recomp-trace-format/   # Binary (RTRC) + JSONL trace codecs
 │   ├── recomp-trace-core/     # Console-agnostic trace DB, merging, CFG & overlay analysis
@@ -32,6 +33,7 @@ staticRecompiler/
         └── include/
             ├── recomp_trace_writer.h  # Buffered C11 `.rtrc` writer for emulator hooks
             ├── recomp_trace_pcsx2.h   # Deduplicating PCSX2 EE R5900 trace hook
+            ├── recomp_trace_dolphin.h # Deduplicating Dolphin PowerPC Gekko/Broadway trace hook
             ├── recomp_fallback.hpp    # C++17 cold-path fallback & miss recorder
             └── recomp_r5900_ffi.h     # C header matching `recomp-trace-ffi` staticlib/cdylib
 ```
@@ -81,6 +83,7 @@ staticRecompiler/
   - `merge` — Deduplicates and combines multiple `.rtrc`/`.jsonl` traces into one file.
   - `scan-ps2` — Runs the static MIPS R5900 pre-pass on a `.elf` or `.iso` and optionally exports starter `PS2Recomp` configs.
   - `scan-gc` — Runs the static PowerPC Gekko pre-pass on a `.dol` or GameCube `.iso`/`.gcm` and optionally exports starter configs.
+  - `export-gc` — Fuses a GameCube/Wii `.dol` or `.iso` with Dolphin `.rtrc`/`.jsonl` traces and exports `gcn_recomp.toml` + `recomp_trace_gc_functions.csv`.
   - `coverage` — Compares all static `JR`/`JALR` indirect sites in an ELF/ISO against traced + `.rodata`-corroborated targets and prints coverage stats.
   - `trace-pcsx2` — Connects to a running `pcsx2-qt.exe` via PINE IPC to inspect live game metadata and monitor EE RAM overlay loads.
   - `export-ps2` — Produces `ps2recomp.toml` + `recomp_trace_functions.csv` from an ELF/ISO + trace(s).
