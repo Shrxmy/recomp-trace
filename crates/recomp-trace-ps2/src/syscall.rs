@@ -34,7 +34,16 @@ pub const fn decode_load_v1_imm(word: u32) -> Option<u16> {
 /// Maps common PlayStation 2 EE BIOS syscall numbers to their canonical SDK
 /// handler names compatible with `ran-j/PS2Recomp`.
 pub const fn ee_syscall_name(syscall_id: u64) -> Option<&'static str> {
-    match syscall_id & 0xFF {
+    // PS2SDK interrupt-context wrappers load negative immediates (`addiu $v1, $zero, -0x43`
+    // -> 0xFFBD for `iSignalSema`, -0x34 -> 0xFFCC for `iWakeupThread`). Normalize 16-bit
+    // two's-complement negatives to their magnitude before matching.
+    let low16 = (syscall_id & 0xFFFF) as u16;
+    let id = if (low16 & 0x8000) != 0 {
+        u16::wrapping_neg(low16) & 0xFF
+    } else {
+        low16 & 0xFF
+    };
+    match id {
         0x02 => Some("SetGsCrt"),
         0x04 => Some("Exit"),
         0x06 => Some("LoadExecPS2"),
@@ -89,6 +98,9 @@ mod tests {
         // addiu $v1, $zero, 0x02 (SetGsCrt)
         assert_eq!(decode_load_v1_imm(0x2403_0002), Some(0x02));
         assert_eq!(ee_syscall_name(0x02), Some("SetGsCrt"));
+        // addiu $v1, $zero, -0x43 (0xFFBD -> iSignalSema)
+        assert_eq!(decode_load_v1_imm(0x2403_FFBD), Some(0xFFBD));
+        assert_eq!(ee_syscall_name(0xFFBD), Some("iSignalSema"));
         assert!(is_mips_syscall(0x0000_000C));
         assert!(is_mips_jr_ra(0x03E0_0008));
     }

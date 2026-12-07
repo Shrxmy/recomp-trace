@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::elf::Ps2Elf;
-use crate::syscall::{decode_load_v1_imm, ee_syscall_name, is_mips_syscall};
+use crate::syscall::{decode_load_v1_imm, ee_syscall_name, is_mips_jr_ra, is_mips_syscall};
 
 /// Summary of static control-flow features extracted directly from a PS2 ELF.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,10 +71,18 @@ pub fn scan_ps2_elf(elf: &Ps2Elf) -> StaticScanReport {
                 // JALR rd, rs (opcode = 0, funct = 0x09)
                 let _ = indirect_call_sites.insert(pc);
             } else if is_mips_syscall(word) && pc >= seg.vaddr.saturating_add(4) {
+                // Only treat `addiu/ori $v1, $zero, N; syscall; jr $ra` as a standalone
+                // syscall wrapper function; inline syscalls (like PS2SDK crt0's
+                // InitMainThread / InitHeap / FlushCache) fall through instead of returning!
                 let prev_pc = pc - 4;
-                if let Some(imm) = seg.read_u32(prev_pc).and_then(decode_load_v1_imm) {
-                    if let Some(name) = ee_syscall_name(u64::from(imm)) {
-                        let _ = syscall_wrappers.insert(prev_pc, name.to_string());
+                let next_is_jr_ra = seg
+                    .read_u32(pc.saturating_add(4))
+                    .is_some_and(is_mips_jr_ra);
+                if next_is_jr_ra {
+                    if let Some(imm) = seg.read_u32(prev_pc).and_then(decode_load_v1_imm) {
+                        if let Some(name) = ee_syscall_name(u64::from(imm)) {
+                            let _ = syscall_wrappers.insert(prev_pc, name.to_string());
+                        }
                     }
                 }
             }
